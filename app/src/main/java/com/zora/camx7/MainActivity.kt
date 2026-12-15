@@ -84,21 +84,23 @@ class MainActivity : AppCompatActivity() {
             val preview = Preview.Builder().build().also {
                 it.surfaceProvider = binding.cameraPreview.surfaceProvider
             }
-            imageCapture = ImageCapture.Builder()
+            val photoUseCase = ImageCapture.Builder()
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                 .build()
+            imageCapture = photoUseCase
             val recorder = Recorder.Builder()
                 .setQualitySelector(QualitySelector.from(Quality.FHD))
                 .build()
-            videoCapture = VideoCapture.withOutput(recorder)
+            val videoUseCase = VideoCapture.withOutput(recorder)
+            videoCapture = videoUseCase
             try {
                 provider.unbindAll()
                 provider.bindToLifecycle(
                     this,
                     CameraSelector.Builder().requireLensFacing(lensFacing).build(),
                     preview,
-                    imageCapture,
-                    videoCapture
+                    photoUseCase,
+                    videoUseCase
                 )
                 binding.statusText.text = "Kamera siap"
             } catch (e: Exception) {
