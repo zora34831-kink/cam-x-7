@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.CamX7" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#171717</item>
+        <item name="colorPrimaryVariant">#090909</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:statusBarColor">#080808</item>
+        <item name="android:navigationBarColor">#080808</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>
