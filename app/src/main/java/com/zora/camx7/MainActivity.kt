@@ -6,11 +6,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
-import android.view.View
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
@@ -29,6 +32,7 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
+    private var camera: Camera? = null
     private var imageCapture: ImageCapture? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
@@ -49,6 +53,28 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        val scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val activeCamera = camera ?: return false
+                val zoom = activeCamera.cameraInfo.zoomState.value ?: return false
+                activeCamera.cameraControl.setZoomRatio(
+                    (zoom.zoomRatio * detector.scaleFactor).coerceIn(zoom.minZoomRatio, zoom.maxZoomRatio)
+                )
+                return true
+            }
+        })
+        binding.cameraPreview.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            if (event.action == MotionEvent.ACTION_UP && !scaleDetector.isInProgress) {
+                val point = binding.cameraPreview.meteringPointFactory.createPoint(event.x, event.y)
+                val focus = FocusMeteringAction.Builder(point)
+                    .setAutoCancelDuration(3, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                camera?.cameraControl?.startFocusAndMetering(focus)
+            }
+            true
+        }
 
         binding.shutter.setOnClickListener {
             if (videoMode) toggleRecording() else takePhoto()
@@ -95,7 +121,7 @@ class MainActivity : AppCompatActivity() {
             videoCapture = videoUseCase
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(
+                camera = provider.bindToLifecycle(
                     this,
                     CameraSelector.Builder().requireLensFacing(lensFacing).build(),
                     preview,
