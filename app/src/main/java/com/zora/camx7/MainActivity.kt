@@ -138,24 +138,114 @@ class MainActivity : AppCompatActivity() {
     private fun takePhoto() {
         val capture = imageCapture ?: return
         val name = "CAMX7_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CAM X-7")
-        }
-        val options = ImageCapture.OutputFileOptions.Builder(
-            contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
-        ).build()
+        val tempFile = java.io.File(cacheDir, "$name.jpg")
+        val options = ImageCapture.OutputFileOptions.Builder(tempFile).build()
         capture.takePicture(options, ContextCompat.getMainExecutor(this),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    binding.statusText.text = "Foto tersimpan"
-                    Toast.makeText(this@MainActivity, "Foto tersimpan di Galeri", Toast.LENGTH_SHORT).show()
+                    try {
+                        val source = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath)
+                            ?: throw IllegalStateException("Foto tidak dapat dibaca")
+                        val exif = androidx.exifinterface.media.ExifInterface(tempFile.absolutePath)
+                        val orientation = exif.getAttributeInt(
+                            androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                            androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+                        )
+                        val matrix = android.graphics.Matrix()
+                        when (orientation) {
+                            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+                            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+                            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+                            androidx.exifinterface.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
+                            androidx.exifinterface.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+                        }
+                        val oriented = if (!matrix.isIdentity) android.graphics.Bitmap.createBitmap(
+                            source, 0, 0, source.width, source.height, matrix, true
+                        ) else source
+                        val outputBitmap = oriented.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                        val canvas = android.graphics.Canvas(outputBitmap)
+                        drawLiquidGlassWatermark(canvas, outputBitmap.width, outputBitmap.height)
+                        val values = ContentValues().apply {
+                            put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.jpg")
+                            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/CAM X-7")
+                        }
+                        val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                            ?: throw IllegalStateException("Tidak dapat menyimpan ke Galeri")
+                        contentResolver.openOutputStream(uri)?.use { stream ->
+                            if (!outputBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, stream)) {
+                                throw IllegalStateException("Gagal menulis foto")
+                            }
+                        } ?: throw IllegalStateException("Penyimpanan tidak tersedia")
+                        if (oriented !== source) oriented.recycle()
+                        if (outputBitmap !== oriented) outputBitmap.recycle()
+                        source.recycle()
+                        tempFile.delete()
+                        binding.statusText.text = "Foto tersimpan dengan watermark"
+                        Toast.makeText(this@MainActivity, "Foto CAM X-7 tersimpan di Galeri", Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        tempFile.delete()
+                        binding.statusText.text = "Gagal memproses watermark"
+                        Toast.makeText(this@MainActivity, "Foto gagal diproses: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
                 }
                 override fun onError(exception: ImageCaptureException) {
+                    tempFile.delete()
                     binding.statusText.text = "Gagal mengambil foto"
                 }
             })
+    }
+
+    private fun drawLiquidGlassWatermark(canvas: android.graphics.Canvas, imageWidth: Int, imageHeight: Int) {
+        val scale = (imageWidth / 1080f).coerceAtLeast(0.65f)
+        val density = resources.displayMetrics.density
+        val margin = 28f * scale
+        val padX = 22f * scale
+        val padY = 15f * scale
+        val titleSize = 27f * scale
+        val detailSize = 16f * scale
+        val title = "CAM X-7"
+        val detail = SimpleDateFormat("dd MMM yyyy  •  HH:mm", Locale("id", "ID"))
+            .format(System.currentTimeMillis())
+        val titlePaint = android.graphics.Paint( android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = titleSize
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        }
+        val detailPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xD9FFFFFF.toInt()
+            textSize = detailSize
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+        }
+        val width = maxOf(titlePaint.measureText(title), detailPaint.measureText(detail)) + padX * 2
+        val height = titleSize + detailSize + padY * 2 + 9f * scale
+        val left = margin
+        val top = imageHeight - margin - height
+        val rect = android.graphics.RectF(left, top, left + width, top + height)
+        val radius = 22f * scale
+        val glassPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x66343A45
+            setShadowLayer(18f * scale, 0f, 5f * scale, 0x55000000)
+        }
+        canvas.drawRoundRect(rect, radius, radius, glassPaint)
+        val borderPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = 1.5f * scale
+            color = 0x88FFFFFF.toInt()
+        }
+        canvas.drawRoundRect(rect, radius, radius, borderPaint)
+        val highlightPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(
+                left, top, left + width, top + height,
+                intArrayOf(0x33FFFFFF, 0x08FFFFFF, 0x00FFFFFF),
+                floatArrayOf(0f, 0.48f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(rect, radius, radius, highlightPaint)
+        val baseline = top + padY + titleSize
+        canvas.drawText(title, left + padX, baseline, titlePaint)
+        canvas.drawText(detail, left + padX, baseline + detailSize + 7f * scale, detailPaint)
     }
 
     private fun toggleRecording() {
