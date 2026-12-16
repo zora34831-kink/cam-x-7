@@ -44,9 +44,14 @@ class HardwareInspectionActivity : AppCompatActivity() {
     }
 
     private fun inspectDevice() {
-        val ram = getSystemService(ActivityManager::class.java)?.memoryInfo
-        val totalRam = ram?.let { it.totalMem / (1024L * 1024L) } ?: 0L
-        val availableRam = ram?.let { it.availMem / (1024L * 1024L) } ?: 0L
+        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo()
+        val hasMemoryInfo = runCatching {
+            activityManager?.getMemoryInfo(memoryInfo)
+            activityManager != null
+        }.getOrDefault(false)
+        val totalRam = if (hasMemoryInfo) memoryInfo.totalMem / (1024L * 1024L) else 0L
+        val availableRam = if (hasMemoryInfo) memoryInfo.availMem / (1024L * 1024L) else 0L
         val cpuCores = Runtime.getRuntime().availableProcessors()
         val socModel = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null
         val soc = listOf(socModel, Build.HARDWARE, Build.BOARD).firstOrNull { !it.isNullOrBlank() } ?: "Tidak diketahui"
@@ -148,7 +153,7 @@ class HardwareInspectionActivity : AppCompatActivity() {
                     CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY -> "LEGACY"
                     else -> "Level tidak diketahui"
                 }
-                val caps = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES).orEmpty()
+                val caps = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)?.toList().orEmpty()
                 val raw = caps.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)
                 val stabilization = c.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)
                     ?.contains(CameraCharacteristics.CONTROL_VIDEO_STABILIZATION_MODE_ON) == true
