@@ -71,17 +71,20 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
             override fun onScaleEnd(detector: ScaleGestureDetector) {
-                pinching = false
+                // Keep the gesture marked as a pinch until ACTION_UP is handled.
             }
         })
         binding.cameraPreview.setOnTouchListener { _, event ->
             scaleDetector.onTouchEvent(event)
-            if (event.action == MotionEvent.ACTION_UP && event.pointerCount == 1 && !pinching) {
-                val point = binding.cameraPreview.meteringPointFactory.createPoint(event.x, event.y)
-                val focus = FocusMeteringAction.Builder(point)
-                    .setAutoCancelDuration(3, java.util.concurrent.TimeUnit.SECONDS)
-                    .build()
-                camera?.cameraControl?.startFocusAndMetering(focus)
+            if (event.action == MotionEvent.ACTION_UP) {
+                if (event.pointerCount == 1 && !pinching) {
+                    val point = binding.cameraPreview.meteringPointFactory.createPoint(event.x, event.y)
+                    val focus = FocusMeteringAction.Builder(point)
+                        .setAutoCancelDuration(3, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
+                    camera?.cameraControl?.startFocusAndMetering(focus)
+                }
+                pinching = false
             }
             if (event.action == MotionEvent.ACTION_CANCEL) pinching = false
             true
