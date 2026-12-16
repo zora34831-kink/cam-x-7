@@ -119,6 +119,45 @@
         android:paddingTop="18dp"
         android:paddingBottom="28dp">
 
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="42dp"
+            android:layout_marginBottom="12dp"
+            android:background="@drawable/glass_pill"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:id="@+id/zoomWide"
+                android:layout_width="54dp"
+                android:layout_height="34dp"
+                android:gravity="center"
+                android:text="0.6×"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/zoomOne"
+                android:layout_width="54dp"
+                android:layout_height="34dp"
+                android:gravity="center"
+                android:text="1×"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/zoomTwo"
+                android:layout_width="54dp"
+                android:layout_height="34dp"
+                android:gravity="center"
+                android:text="2×"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/modeLabel"
             android:layout_width="wrap_content"
