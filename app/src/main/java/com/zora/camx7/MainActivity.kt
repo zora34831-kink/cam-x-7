@@ -104,6 +104,10 @@ class MainActivity : AppCompatActivity() {
         binding.exposureDown.setOnClickListener { adjustExposure(-1) }
         binding.exposureUp.setOnClickListener { adjustExposure(1) }
 
+        binding.zoomWide.setOnClickListener { setZoomPreset(0.6f) }
+        binding.zoomOne.setOnClickListener { setZoomPreset(1f) }
+        binding.zoomTwo.setOnClickListener { setZoomPreset(2f) }
+
         binding.shutter.setOnClickListener {
             if (videoMode) toggleRecording() else takePhoto()
         }
@@ -149,6 +153,27 @@ class MainActivity : AppCompatActivity() {
             prefs.edit().putBoolean("optimal_preset_requested", false).apply()
         }
     }
+
+    private fun setZoomPreset(requested: Float) {
+        val activeCamera = camera ?: run {
+            binding.statusText.text = "Kamera belum siap"
+            return
+        }
+        val state = activeCamera.cameraInfo.zoomState.value ?: return
+        val target = requested.coerceIn(state.minZoomRatio, state.maxZoomRatio)
+        activeCamera.cameraControl.setZoomRatio(target).addListener({
+            runOnUiThread {
+                val actual = activeCamera.cameraInfo.zoomState.value?.zoomRatio ?: target
+                binding.zoomWide.alpha = if (kotlin.math.abs(actual - 0.6f) < 0.12f) 1f else 0.62f
+                binding.zoomOne.alpha = if (kotlin.math.abs(actual - 1f) < 0.12f) 1f else 0.62f
+                binding.zoomTwo.alpha = if (kotlin.math.abs(actual - 2f) < 0.18f) 1f else 0.62f
+                if (requested < state.minZoomRatio || requested > state.maxZoomRatio) {
+                    binding.statusText.text = String.format(Locale.US, "Zoom disesuaikan ke %.1f×", target)
+                }
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
     private fun updateModeLabel() {
         binding.modeLabel.text = if (videoMode) "VIDEO" else "FOTO  •  ${photoRatios[photoRatioIndex]}"
     }
