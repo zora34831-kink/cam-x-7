@@ -110,6 +110,13 @@ class MainActivity : AppCompatActivity() {
             flashEnabled = !flashEnabled
             applyFlashState()
         }
+
+        binding.gridToggle.setOnClickListener {
+            val showGrid = binding.cameraGrid.visibility != android.view.View.VISIBLE
+            binding.cameraGrid.visibility = if (showGrid) android.view.View.VISIBLE else android.view.View.GONE
+            binding.gridToggle.alpha = if (showGrid) 1f else 0.62f
+            binding.statusText.text = if (showGrid) "Garis bantu komposisi aktif" else "Garis bantu komposisi mati"
+        }
         binding.exposureDown.setOnClickListener { adjustExposure(-1) }
         binding.exposureUp.setOnClickListener { adjustExposure(1) }
 
