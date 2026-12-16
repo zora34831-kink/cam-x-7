@@ -41,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private var videoMode = false
     private var flashEnabled = false
     private var pinching = false
+    private var exposureIndex = 0
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -94,6 +95,8 @@ class MainActivity : AppCompatActivity() {
             flashEnabled = !flashEnabled
             applyFlashState()
         }
+        binding.exposureDown.setOnClickListener { adjustExposure(-1) }
+        binding.exposureUp.setOnClickListener { adjustExposure(1) }
 
         binding.shutter.setOnClickListener {
             if (videoMode) toggleRecording() else takePhoto()
@@ -162,6 +165,8 @@ class MainActivity : AppCompatActivity() {
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, activeSelector, preview, photoUseCase, videoUseCase)
                 applyFlashState()
+                exposureIndex = camera?.cameraInfo?.exposureState?.exposureCompensationIndex ?: 0
+                updateExposureUi()
                 binding.statusText.text = "Kamera siap • Cubit untuk zoom • Ketuk untuk fokus"
             } catch (e: Exception) {
                 camera = null
@@ -171,6 +176,41 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Kamera tidak dapat dimulai: " + (e.localizedMessage ?: "kesalahan perangkat"), Toast.LENGTH_LONG).show()
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun adjustExposure(direction: Int) {
+        val activeCamera = camera ?: return
+        val state = activeCamera.cameraInfo.exposureState
+        val range = state.exposureCompensationRange
+        val next = (state.exposureCompensationIndex + direction).coerceIn(range.lower, range.upper)
+        if (next == state.exposureCompensationIndex) return
+        activeCamera.cameraControl.setExposureCompensationIndex(next).addListener({
+            try {
+                exposureIndex = state.exposureCompensationIndex
+                updateExposureUi()
+            } catch (_: Exception) {
+                binding.statusText.text = "Pengaturan cahaya gagal diterapkan"
+            }
+        }, ContextCompat.getMainExecutor(this))
+        exposureIndex = next
+        updateExposureUi()
+    }
+
+    private fun updateExposureUi() {
+        val state = camera?.cameraInfo?.exposureState
+        if (state == null) {
+            binding.exposureValue.text = "EV —"
+            binding.exposureDown.isEnabled = false
+            binding.exposureUp.isEnabled = false
+            return
+        }
+        val range = state.exposureCompensationRange
+        val step = state.exposureCompensationStep.toFloat()
+        binding.exposureValue.text = String.format(Locale.US, "EV %+.1f", exposureIndex * step)
+        binding.exposureDown.isEnabled = exposureIndex > range.lower
+        binding.exposureUp.isEnabled = exposureIndex < range.upper
+        binding.exposureDown.alpha = if (binding.exposureDown.isEnabled) 1f else 0.4f
+        binding.exposureUp.alpha = if (binding.exposureUp.isEnabled) 1f else 0.4f
     }
 
     private fun applyFlashState() {
