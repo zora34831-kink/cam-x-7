@@ -56,6 +56,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val audioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        startVideoRecording(includeAudio = granted)
+        if (!granted) {
+            Toast.makeText(this, "Video direkam tanpa suara karena izin mikrofon tidak diberikan.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -430,7 +439,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toggleRecording() {
-        val capture = videoCapture ?: return
         val active = recording
         if (active != null) {
             active.stop()
@@ -438,6 +446,15 @@ class MainActivity : AppCompatActivity() {
             updateShutter()
             return
         }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startVideoRecording(includeAudio = true)
+        } else {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun startVideoRecording(includeAudio: Boolean) {
+        val capture = videoCapture ?: return
         val name = "CAMX7_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis())
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.mp4")
@@ -448,13 +465,11 @@ class MainActivity : AppCompatActivity() {
             contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         ).setContentValues(values).build()
         var pending = capture.output.prepareRecording(this, output)
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            pending = pending.withAudioEnabled()
-        }
+        if (includeAudio) pending = pending.withAudioEnabled()
         recording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
             when (event) {
                 is VideoRecordEvent.Start -> {
-                    binding.statusText.text = "Sedang merekam"
+                    binding.statusText.text = if (includeAudio) "Merekam video dengan suara" else "Merekam video tanpa suara"
                     applyFlashState()
                     updateShutter()
                 }
