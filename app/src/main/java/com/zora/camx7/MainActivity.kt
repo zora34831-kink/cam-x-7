@@ -236,6 +236,7 @@ class MainActivity : AppCompatActivity() {
         capture.takePicture(options, ContextCompat.getMainExecutor(this),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    var outputUri: android.net.Uri? = null
                     try {
                         val source = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath)
                             ?: throw IllegalStateException("Foto tidak dapat dibaca")
@@ -265,6 +266,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                             ?: throw IllegalStateException("Tidak dapat menyimpan ke Galeri")
+                        outputUri = uri
                         contentResolver.openOutputStream(uri)?.use { stream ->
                             if (!outputBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, stream)) {
                                 throw IllegalStateException("Gagal menulis foto")
@@ -277,6 +279,7 @@ class MainActivity : AppCompatActivity() {
                         binding.statusText.text = "Foto tersimpan dengan watermark"
                         Toast.makeText(this@MainActivity, "Foto CAM X-7 tersimpan di Galeri", Toast.LENGTH_SHORT).show()
                     } catch (e: Exception) {
+                        outputUri?.let { runCatching { contentResolver.delete(it, null, null) } }
                         tempFile.delete()
                         binding.statusText.text = "Gagal memproses watermark"
                         Toast.makeText(this@MainActivity, "Foto gagal diproses: ${e.message}", Toast.LENGTH_LONG).show()
