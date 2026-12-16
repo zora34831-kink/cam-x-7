@@ -152,7 +152,7 @@ class MainActivity : AppCompatActivity() {
                     .setFlashMode(if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF)
                     .build()
                 imageCapture = photoUseCase
-                val supportedQualities = Recorder.getVideoCapabilities(cameraInfo).supportedQualities
+                val supportedQualities = Recorder.getVideoCapabilities(cameraInfo).getSupportedQualities(cameraInfo)
                 val qualitySelector = if (supportedQualities.isNotEmpty()) {
                     QualitySelector.fromOrderedList(
                         supportedQualities,
