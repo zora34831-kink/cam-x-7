@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout style="@style/InspectionRow">
+        <LinearLayout style="@style/InspectionDot" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView style="@style/InspectionTitle" android:text="Perangkat & SoC" />
+            <TextView android:id="@+id/deviceLine" style="@style/InspectionDesc" android:text="Membaca perangkat…" />
+        </LinearLayout>
+        <TextView android:id="@+id/ramBadge" style="@style/InspectionBadge" android:text="RAM" />
+    </LinearLayout>
+    <View style="@style/InspectionDivider" />
+    <LinearLayout style="@style/InspectionRow">
+        <LinearLayout style="@style/InspectionDot" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView style="@style/InspectionTitle" android:text="Grafis & Akselerasi" />
+            <TextView android:id="@+id/gpuLine" style="@style/InspectionDesc" android:text="Membaca GPU…" />
+        </LinearLayout>
+        <TextView android:id="@+id/gpuBadge" style="@style/InspectionBadge" android:text="GPU" />
+    </LinearLayout>
+    <View style="@style/InspectionDivider" />
+    <LinearLayout style="@style/InspectionRow">
+        <LinearLayout style="@style/InspectionDot" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView style="@style/InspectionTitle" android:text="Sensor Stabilisasi" />
+            <TextView android:id="@+id/gyroLine" style="@style/InspectionDesc" android:text="Memeriksa giroskop…" />
+        </LinearLayout>
+        <TextView android:id="@+id/gyroBadge" style="@style/InspectionBadge" android:text="SENSOR" />
+    </LinearLayout>
+    <View style="@style/InspectionDivider" />
+    <LinearLayout style="@style/InspectionRow">
+        <LinearLayout style="@style/InspectionDot" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView style="@style/InspectionTitle" android:text="Kamera & Encoder" />
+            <TextView android:id="@+id/cameraLine" style="@style/InspectionDesc" android:text="Memeriksa kamera…" />
+        </LinearLayout>
+        <TextView android:id="@+id/cameraBadge" style="@style/InspectionBadge" android:text="KAMERA" />
+    </LinearLayout>
+    <View style="@style/InspectionDivider" />
+    <LinearLayout style="@style/InspectionRow">
+        <LinearLayout style="@style/InspectionDot" android:background="#FFD400" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView style="@style/InspectionTitle" android:text="Adaptasi Fitur" />
+            <TextView android:id="@+id/adaptLine" style="@style/InspectionDesc" android:text="Mengevaluasi dukungan fitur…" />
+        </LinearLayout>
+        <TextView android:id="@+id/adaptBadge" style="@style/InspectionBadge" android:text="ANALISIS" />
+    </LinearLayout>
+</LinearLayout>
