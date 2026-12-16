@@ -23,14 +23,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="📷"
-                android:textSize="48sp" />
+                android:text="CAMERA SYSTEM CHECK"
+                android:textSize="11sp" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:text="CAM X-7"
-                android:textColor="#FFFFFF"
+                android:textColor="#FFD400"
                 android:textSize="34sp"
                 android:textStyle="bold" />
             <TextView
@@ -61,7 +61,7 @@
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp">
 
-                <include layout="@layout/item_inspection_device" />
+                <include android:id="@+id/inspectionRows" layout="@layout/item_inspection_device" />
             </LinearLayout>
 
             <TextView
