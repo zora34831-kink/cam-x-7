@@ -7,7 +7,7 @@
     <LinearLayout style="@style/InspectionRow">
         <LinearLayout style="@style/InspectionDot" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView style="@style/InspectionTitle" android:text="Perangkat & SoC" />
+            <TextView style="@style/InspectionTitle" android:text="Perangkat &amp; SoC" />
             <TextView android:id="@+id/deviceLine" style="@style/InspectionDesc" android:text="Membaca perangkat…" />
         </LinearLayout>
         <TextView android:id="@+id/ramBadge" style="@style/InspectionBadge" android:text="RAM" />
@@ -16,7 +16,7 @@
     <LinearLayout style="@style/InspectionRow">
         <LinearLayout style="@style/InspectionDot" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView style="@style/InspectionTitle" android:text="Grafis & Akselerasi" />
+            <TextView style="@style/InspectionTitle" android:text="Grafis &amp; Akselerasi" />
             <TextView android:id="@+id/gpuLine" style="@style/InspectionDesc" android:text="Membaca GPU…" />
         </LinearLayout>
         <TextView android:id="@+id/gpuBadge" style="@style/InspectionBadge" android:text="GPU" />
@@ -34,7 +34,7 @@
     <LinearLayout style="@style/InspectionRow">
         <LinearLayout style="@style/InspectionDot" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-            <TextView style="@style/InspectionTitle" android:text="Kamera & Encoder" />
+            <TextView style="@style/InspectionTitle" android:text="Kamera &amp; Encoder" />
             <TextView android:id="@+id/cameraLine" style="@style/InspectionDesc" android:text="Memeriksa kamera…" />
         </LinearLayout>
         <TextView android:id="@+id/cameraBadge" style="@style/InspectionBadge" android:text="KAMERA" />
