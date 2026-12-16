@@ -20,6 +20,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.DynamicRange
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -152,7 +153,8 @@ class MainActivity : AppCompatActivity() {
                     .setFlashMode(if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF)
                     .build()
                 imageCapture = photoUseCase
-                val supportedQualities = Recorder.getVideoCapabilities(cameraInfo).getSupportedQualities(cameraInfo)
+                val videoCapabilities = Recorder.getVideoCapabilities(cameraInfo)
+                val supportedQualities = videoCapabilities.getSupportedQualities(DynamicRange.SDR)
                 val qualitySelector = if (supportedQualities.isNotEmpty()) {
                     QualitySelector.fromOrderedList(
                         supportedQualities,
@@ -160,7 +162,9 @@ class MainActivity : AppCompatActivity() {
                     )
                 } else QualitySelector.from(Quality.SD)
                 val recorder = Recorder.Builder().setQualitySelector(qualitySelector).build()
-                val videoUseCase = VideoCapture.withOutput(recorder)
+                val videoUseCase = VideoCapture.Builder(recorder)
+                    .setVideoStabilizationEnabled(videoCapabilities.isStabilizationSupported)
+                    .build()
                 videoCapture = videoUseCase
                 provider.unbindAll()
                 camera = provider.bindToLifecycle(this, activeSelector, preview, photoUseCase, videoUseCase)
