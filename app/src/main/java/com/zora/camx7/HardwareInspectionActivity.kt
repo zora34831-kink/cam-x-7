@@ -48,7 +48,8 @@ class HardwareInspectionActivity : AppCompatActivity() {
         val totalRam = ram?.let { it.totalMem / (1024L * 1024L) } ?: 0L
         val availableRam = ram?.let { it.availMem / (1024L * 1024L) } ?: 0L
         val cpuCores = Runtime.getRuntime().availableProcessors()
-        val soc = listOf(Build.SOC_MODEL, Build.HARDWARE).firstOrNull { !it.isNullOrBlank() } ?: Build.BOARD
+        val socModel = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else null
+        val soc = listOf(socModel, Build.HARDWARE, Build.BOARD).firstOrNull { !it.isNullOrBlank() } ?: "Tidak diketahui"
         val gpu = readGpuRenderer()
         val sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
         val gyro = sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
@@ -56,18 +57,18 @@ class HardwareInspectionActivity : AppCompatActivity() {
         val encoderReport = inspectEncoders()
         val ramBadge = if (totalRam > 0) String.format(Locale.US, "%.1f GB RAM", totalRam / 1024f) else "RAM tidak terbaca"
         binding.deviceLine.text = "$soc • $cpuCores inti • Android ${Build.VERSION.RELEASE}"
-        binding.ramBadge.text = ramBadge
-        binding.gpuBadge.text = gpu.take(24)
-        binding.gpuLine.text = gpu
-        binding.gyroBadge.text = if (gyro != null) "GYRO AKTIF" else "TANPA GYRO"
-        binding.gyroLine.text = if (gyro != null) {
+        binding.inspectionRows.ramBadge.text = ramBadge
+        binding.inspectionRows.gpuBadge.text = gpu.take(24)
+        binding.inspectionRows.gpuLine.text = gpu
+        binding.inspectionRows.gyroBadge.text = if (gyro != null) "GYRO AKTIF" else "TANPA GYRO"
+        binding.inspectionRows.gyroLine.text = if (gyro != null) {
             val hz = if (gyro.minDelay > 0) (1_000_000f / gyro.minDelay).roundToInt() else 0
             "${gyro.name} • hingga ${hz}Hz (laporan sensor)"
         } else "Sensor giroskop tidak ditemukan"
-        binding.cameraBadge.text = cameraReport.first
-        binding.cameraLine.text = cameraReport.second
-        binding.adaptBadge.text = if (gyro != null && cameraReport.first != "KAMERA TIDAK TERSEDIA") "DIDUKUNG SEBAGIAN" else "TERBATAS"
-        binding.adaptLine.text = "Hanya fitur yang terdeteksi akan diaktifkan. Hasil akhir bergantung pada kamera dan sistem."
+        binding.inspectionRows.cameraBadge.text = cameraReport.first
+        binding.inspectionRows.cameraLine.text = cameraReport.second
+        binding.inspectionRows.adaptBadge.text = if (gyro != null && cameraReport.first != "KAMERA TIDAK TERSEDIA") "DIDUKUNG SEBAGIAN" else "TERBATAS"
+        binding.inspectionRows.adaptLine.text = "Hanya fitur yang terdeteksi akan diaktifkan. Hasil akhir bergantung pada kamera dan sistem."
         detailReport = buildString {
             append("PERANGKAT\n")
             append("Model: ${Build.MANUFACTURER} ${Build.MODEL}\n")
@@ -85,37 +86,44 @@ class HardwareInspectionActivity : AppCompatActivity() {
     }
 
     private fun readGpuRenderer(): String {
-        return try {
-            val display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
-            val version = IntArray(2)
-            if (display == EGL14.EGL_NO_DISPLAY || !EGL14.eglInitialize(display, version, 0, version, 1)) return "GPU tidak dapat dibaca"
-            val context = EGL14.eglCreateContext(display, EGL14.eglGetConfigsCompat(), 0, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
-            if (context == EGL14.EGL_NO_CONTEXT) {
-                EGL14.eglTerminate(display)
-                return "GPU tidak dapat dibaca"
-            }
-            val surfaceAttrs = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
+        var display = EGL14.EGL_NO_DISPLAY
+        var context = EGL14.EGL_NO_CONTEXT
+        var surface = EGL14.EGL_NO_SURFACE
+        try {
+            display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
+            if (display == EGL14.EGL_NO_DISPLAY) return "GPU tidak dapat dibaca"
+            val versions = IntArray(2)
+            if (!EGL14.eglInitialize(display, versions, 0, versions, 1)) return "GPU tidak dapat dibaca"
+            val configAttrs = intArrayOf(
+                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8,
+                EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_NONE
+            )
             val configs = arrayOfNulls<android.opengl.EGLConfig>(1)
             val count = IntArray(1)
-            val chooseAttrs = intArrayOf(EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_NONE)
-            EGL14.eglChooseConfig(display, chooseAttrs, 0, configs, 0, 1, count, 0)
-            val config = configs[0]
-            if (config == null) {
-                EGL14.eglDestroyContext(display, context)
-                EGL14.eglTerminate(display)
+            if (!EGL14.eglChooseConfig(display, configAttrs, 0, configs, 0, 1, count, 0) || count[0] == 0) {
                 return "GPU tidak dapat dibaca"
             }
-            val surface = EGL14.eglCreatePbufferSurface(display, config, surfaceAttrs, 0)
-            EGL14.eglMakeCurrent(display, surface, surface, context)
+            val contextAttrs = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
+            context = EGL14.eglCreateContext(display, configs[0], EGL14.EGL_NO_CONTEXT, contextAttrs, 0)
+            if (context == EGL14.EGL_NO_CONTEXT) return "GPU tidak dapat dibaca"
+            val surfaceAttrs = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
+            surface = EGL14.eglCreatePbufferSurface(display, configs[0], surfaceAttrs, 0)
+            if (surface == EGL14.EGL_NO_SURFACE || !EGL14.eglMakeCurrent(display, surface, surface, context)) {
+                return "GPU tidak dapat dibaca"
+            }
             val renderer = GLES20.glGetString(GLES20.GL_RENDERER) ?: "GPU tidak dilaporkan"
             val versionText = GLES20.glGetString(GLES20.GL_VERSION) ?: "OpenGL ES tidak diketahui"
-            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-            EGL14.eglDestroySurface(display, surface)
-            EGL14.eglDestroyContext(display, context)
-            EGL14.eglTerminate(display)
-            "$renderer • $versionText"
+            return "$renderer • $versionText"
         } catch (_: Exception) {
-            "GPU tidak dapat dibaca"
+            return "GPU tidak dapat dibaca"
+        } finally {
+            if (display != EGL14.EGL_NO_DISPLAY) {
+                EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+                if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, surface)
+                if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
+                EGL14.eglTerminate(display)
+            }
         }
     }
 
