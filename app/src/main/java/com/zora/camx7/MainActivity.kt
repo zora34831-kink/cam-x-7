@@ -19,6 +19,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.Quality
 import androidx.camera.video.QualitySelector
 import androidx.camera.video.Recorder
@@ -38,6 +39,8 @@ class MainActivity : AppCompatActivity() {
     private var recording: Recording? = null
     private var lensFacing = CameraSelector.LENS_FACING_BACK
     private var videoMode = false
+    private var flashEnabled = false
+    private var pinching = false
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -55,6 +58,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         val scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                pinching = true
+                return true
+            }
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 val activeCamera = camera ?: return false
                 val zoom = activeCamera.cameraInfo.zoomState.value ?: return false
@@ -63,17 +70,26 @@ class MainActivity : AppCompatActivity() {
                 )
                 return true
             }
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                pinching = false
+            }
         })
         binding.cameraPreview.setOnTouchListener { _, event ->
             scaleDetector.onTouchEvent(event)
-            if (event.action == MotionEvent.ACTION_UP && !scaleDetector.isInProgress) {
+            if (event.action == MotionEvent.ACTION_UP && event.pointerCount == 1 && !pinching) {
                 val point = binding.cameraPreview.meteringPointFactory.createPoint(event.x, event.y)
                 val focus = FocusMeteringAction.Builder(point)
                     .setAutoCancelDuration(3, java.util.concurrent.TimeUnit.SECONDS)
                     .build()
                 camera?.cameraControl?.startFocusAndMetering(focus)
             }
+            if (event.action == MotionEvent.ACTION_CANCEL) pinching = false
             true
+        }
+
+        binding.flashToggle.setOnClickListener {
+            flashEnabled = !flashEnabled
+            applyFlashState()
         }
 
         binding.shutter.setOnClickListener {
@@ -82,6 +98,7 @@ class MainActivity : AppCompatActivity() {
         binding.toggleMode.setOnClickListener {
             if (recording != null) return@setOnClickListener
             videoMode = !videoMode
+            applyFlashState()
             binding.modeLabel.text = if (videoMode) "VIDEO" else "FOTO"
             binding.toggleMode.text = if (videoMode) "FOTO" else "VIDEO"
             binding.statusText.text = if (videoMode) "Ketuk tombol untuk merekam" else "Siap mengambil foto"
@@ -98,41 +115,74 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestPermissionsIfNeeded() {
-        val needed = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        val needed = arrayOf(Manifest.permission.CAMERA)
             .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (needed.isEmpty()) startCamera() else permissionLauncher.launch(needed.toTypedArray())
     }
 
     private fun startCamera() {
+        binding.statusText.text = "Menyiapkan kamera…"
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
-            val provider = providerFuture.get()
-            val preview = Preview.Builder().build().also {
-                it.surfaceProvider = binding.cameraPreview.surfaceProvider
-            }
-            val photoUseCase = ImageCapture.Builder()
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                .build()
-            imageCapture = photoUseCase
-            val recorder = Recorder.Builder()
-                .setQualitySelector(QualitySelector.from(Quality.FHD))
-                .build()
-            val videoUseCase = VideoCapture.withOutput(recorder)
-            videoCapture = videoUseCase
             try {
+                val provider = providerFuture.get()
+                var activeSelector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+                if (!provider.hasCamera(activeSelector)) {
+                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK)
+                        CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+                    activeSelector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+                    if (!provider.hasCamera(activeSelector)) {
+                        binding.statusText.text = "Kamera tidak tersedia di perangkat"
+                        return@addListener
+                    }
+                    binding.statusText.text = "Kamera pilihan tidak tersedia, memakai kamera lain"
+                }
+                val cameraInfo = provider.getCameraInfo(activeSelector)
+                val preview = Preview.Builder().build().also {
+                    it.surfaceProvider = binding.cameraPreview.surfaceProvider
+                }
+                val photoUseCase = ImageCapture.Builder()
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .setFlashMode(if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF)
+                    .build()
+                imageCapture = photoUseCase
+                val supportedQualities = Recorder.getVideoCapabilities(cameraInfo).supportedQualities
+                val qualitySelector = if (supportedQualities.isNotEmpty()) {
+                    QualitySelector.fromOrderedList(
+                        supportedQualities,
+                        FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                    )
+                } else QualitySelector.from(Quality.SD)
+                val recorder = Recorder.Builder().setQualitySelector(qualitySelector).build()
+                val videoUseCase = VideoCapture.withOutput(recorder)
+                videoCapture = videoUseCase
                 provider.unbindAll()
-                camera = provider.bindToLifecycle(
-                    this,
-                    CameraSelector.Builder().requireLensFacing(lensFacing).build(),
-                    preview,
-                    photoUseCase,
-                    videoUseCase
-                )
-                binding.statusText.text = "Kamera siap"
+                camera = provider.bindToLifecycle(this, activeSelector, preview, photoUseCase, videoUseCase)
+                applyFlashState()
+                binding.statusText.text = "Kamera siap • Cubit untuk zoom • Ketuk untuk fokus"
             } catch (e: Exception) {
-                binding.statusText.text = "Kamera tidak dapat dibuka"
+                camera = null
+                imageCapture = null
+                videoCapture = null
+                binding.statusText.text = "Kamera gagal dibuka. Tutup aplikasi lain yang memakai kamera."
+                Toast.makeText(this, "Kamera tidak dapat dimulai: " + (e.localizedMessage ?: "kesalahan perangkat"), Toast.LENGTH_LONG).show()
             }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun applyFlashState() {
+        val activeCamera = camera
+        val available = activeCamera?.cameraInfo?.hasFlashUnit() == true
+        binding.flashToggle.isEnabled = available
+        binding.flashToggle.alpha = if (available) 1f else 0.45f
+        binding.flashToggle.text = when {
+            !available -> "KILAT —"
+            flashEnabled -> "KILAT ON"
+            else -> "KILAT OFF"
+        }
+        imageCapture?.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+        if (videoMode) activeCamera?.cameraControl?.enableTorch(flashEnabled)
+        else activeCamera?.cameraControl?.enableTorch(false)
     }
 
     private fun takePhoto() {
@@ -274,12 +324,14 @@ class MainActivity : AppCompatActivity() {
             when (event) {
                 is VideoRecordEvent.Start -> {
                     binding.statusText.text = "Sedang merekam"
+                    applyFlashState()
                     updateShutter()
                 }
                 is VideoRecordEvent.Finalize -> {
                     recording = null
                     updateShutter()
                     binding.statusText.text = if (event.hasError()) "Rekaman gagal" else "Video tersimpan"
+                    camera?.cameraControl?.enableTorch(false)
                 }
             }
         }
