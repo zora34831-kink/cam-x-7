@@ -254,10 +254,11 @@ class MainActivity : AppCompatActivity() {
         val available = activeCamera?.cameraInfo?.hasFlashUnit() == true
         binding.flashToggle.isEnabled = available
         binding.flashToggle.alpha = if (available) 1f else 0.45f
-        binding.flashToggle.text = when {
-            !available -> "KILAT —"
-            flashEnabled -> "KILAT ON"
-            else -> "KILAT OFF"
+        binding.flashToggle.text = "ϟ"
+        binding.flashToggle.alpha = when {
+            !available -> 0.35f
+            flashEnabled -> 1f
+            else -> 0.72f
         }
         imageCapture?.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
         if (videoMode) activeCamera?.cameraControl?.enableTorch(flashEnabled)
