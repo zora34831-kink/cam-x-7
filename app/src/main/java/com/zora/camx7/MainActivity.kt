@@ -132,6 +132,23 @@ class MainActivity : AppCompatActivity() {
         requestPermissionsIfNeeded()
     }
 
+    override fun onResume() {
+        super.onResume()
+        val prefs = getSharedPreferences("camx7_camera", MODE_PRIVATE)
+        if (prefs.getBoolean("optimal_preset_requested", false)) {
+            flashEnabled = false
+            videoMode = false
+            photoRatioIndex = 1
+            camera?.cameraControl?.setZoomRatio(1f)
+            camera?.cameraControl?.setExposureCompensationIndex(0)
+            exposureIndex = 0
+            applyFlashState()
+            updateExposureUi()
+            updateModeLabel()
+            binding.toggleMode.text = "VIDEO"
+            prefs.edit().putBoolean("optimal_preset_requested", false).apply()
+        }
+    }
     private fun updateModeLabel() {
         binding.modeLabel.text = if (videoMode) "VIDEO" else "FOTO  •  ${photoRatios[photoRatioIndex]}"
     }
