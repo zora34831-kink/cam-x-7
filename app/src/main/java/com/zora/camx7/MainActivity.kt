@@ -204,7 +204,8 @@ class MainActivity : AppCompatActivity() {
         val labels = arrayOf(
             "ISO: " + if (proIso == 0) "Otomatis" else proIso.toString(),
             "Keseimbangan putih: " + whiteBalanceLabel(proWhiteBalance),
-            "Atur ulang pengaturan Pro"
+            "Atur ulang pengaturan Pro",
+            if (binding.horizonLevel.visibility == android.view.View.VISIBLE) "Sembunyikan waterpas" else "Tampilkan waterpas"
         )
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle("KONTROL PRO")
@@ -216,6 +217,11 @@ class MainActivity : AppCompatActivity() {
                         proIso = 0
                         proWhiteBalance = CaptureRequest.CONTROL_AWB_MODE_AUTO
                         applyProSettings()
+                    }
+                    3 -> {
+                        val show = binding.horizonLevel.visibility != android.view.View.VISIBLE
+                        binding.horizonLevel.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+                        binding.statusText.text = if (show) "Waterpas aktif • ratakan posisi kamera" else "Waterpas dimatikan"
                     }
                 }
             }
