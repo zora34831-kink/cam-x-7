@@ -17,6 +17,13 @@
         android:layout_height="match_parent"
         android:visibility="gone" />
 
+    <com.zora.camx7.HorizonLevelView
+        android:id="@+id/horizonLevel"
+        android:layout_width="220dp"
+        android:layout_height="120dp"
+        android:layout_gravity="center"
+        android:visibility="gone" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="150dp"
