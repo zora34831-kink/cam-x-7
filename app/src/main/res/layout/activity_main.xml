@@ -11,6 +11,12 @@
         android:layout_height="match_parent"
         app:scaleType="fillCenter" />
 
+    <com.zora.camx7.CameraGridView
+        android:id="@+id/cameraGrid"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <View
         android:layout_width="match_parent"
         android:layout_height="150dp"
@@ -55,6 +61,19 @@
             android:textSize="16sp"
             android:letterSpacing="0.12"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/gridToggle"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/glass_pill"
+            android:gravity="center"
+            android:text="GRID"
+            android:textColor="#FFFFFF"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:contentDescription="Tampilkan garis bantu komposisi" />
 
         <TextView
             android:id="@+id/flashToggle"
