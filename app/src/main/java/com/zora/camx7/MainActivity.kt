@@ -43,6 +43,8 @@ class MainActivity : AppCompatActivity() {
     private var flashEnabled = false
     private var pinching = false
     private var exposureIndex = 0
+    private val photoRatios = listOf("FULL", "4:3", "16:9", "1:1")
+    private var photoRatioIndex = 1
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -106,10 +108,16 @@ class MainActivity : AppCompatActivity() {
             if (recording != null) return@setOnClickListener
             videoMode = !videoMode
             applyFlashState()
-            binding.modeLabel.text = if (videoMode) "VIDEO" else "FOTO"
+            updateModeLabel()
             binding.toggleMode.text = if (videoMode) "FOTO" else "VIDEO"
             binding.statusText.text = if (videoMode) "Ketuk tombol untuk merekam" else "Siap mengambil foto"
             updateShutter()
+        }
+        binding.modeLabel.setOnClickListener {
+            if (!videoMode) {
+                photoRatioIndex = (photoRatioIndex + 1) % photoRatios.size
+                updateModeLabel()
+            }
         }
         binding.switchCamera.setOnClickListener {
             if (recording == null) {
@@ -119,6 +127,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
         requestPermissionsIfNeeded()
+    }
+
+    private fun updateModeLabel() {
+        binding.modeLabel.text = if (videoMode) "VIDEO" else "FOTO  •  ${photoRatios[photoRatioIndex]}"
     }
 
     private fun requestPermissionsIfNeeded() {
@@ -260,7 +272,30 @@ class MainActivity : AppCompatActivity() {
                         val oriented = if (!matrix.isIdentity) android.graphics.Bitmap.createBitmap(
                             source, 0, 0, source.width, source.height, matrix, true
                         ) else source
-                        val outputBitmap = oriented.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                        val targetRatio = when (photoRatios[photoRatioIndex]) {
+                            "4:3" -> 4f / 3f
+                            "16:9" -> 16f / 9f
+                            "1:1" -> 1f
+                            else -> oriented.width.toFloat() / oriented.height.toFloat()
+                        }
+                        val sourceRatio = oriented.width.toFloat() / oriented.height.toFloat()
+                        val cropWidth: Int
+                        val cropHeight: Int
+                        if (sourceRatio > targetRatio) {
+                            cropHeight = oriented.height
+                            cropWidth = (cropHeight * targetRatio).toInt().coerceIn(1, oriented.width)
+                        } else {
+                            cropWidth = oriented.width
+                            cropHeight = (cropWidth / targetRatio).toInt().coerceIn(1, oriented.height)
+                        }
+                        val cropLeft = (oriented.width - cropWidth) / 2
+                        val cropTop = (oriented.height - cropHeight) / 2
+                        val cropped = android.graphics.Bitmap.createBitmap(
+                            oriented, cropLeft, cropTop, cropWidth, cropHeight
+                        )
+                        val outputBitmap = cropped.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                            ?: throw IllegalStateException("Foto tidak dapat diproses")
+                        if (cropped !== oriented) cropped.recycle()
                         val canvas = android.graphics.Canvas(outputBitmap)
                         drawLiquidGlassWatermark(canvas, outputBitmap.width, outputBitmap.height)
                         val values = ContentValues().apply {
@@ -277,7 +312,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         } ?: throw IllegalStateException("Penyimpanan tidak tersedia")
                         if (oriented !== source) oriented.recycle()
-                        if (outputBitmap !== oriented) outputBitmap.recycle()
+                        outputBitmap.recycle()
                         source.recycle()
                         tempFile.delete()
                         binding.statusText.text = "Foto tersimpan dengan watermark"
