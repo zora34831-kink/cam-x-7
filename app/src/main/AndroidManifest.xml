@@ -8,6 +8,7 @@
         android:label="CAM X-7"
         android:theme="@style/Theme.CamX7"
         android:supportsRtl="true">
+        <activity android:name=".HardwareInspectionActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:screenOrientation="portrait"
