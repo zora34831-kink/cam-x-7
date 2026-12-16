@@ -230,11 +230,10 @@ class MainActivity : AppCompatActivity() {
             .setTitle("PILIH ISO")
             .setItems(labels) { _, which ->
                 val activeCamera = camera
-                val range = activeCamera?.let {
-                    Camera2CameraInfo.from(it.cameraInfo)
-                        .getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
-                }
-                if (values[which] != 0 && range == null) {
+                val cameraInfo2 = activeCamera?.let { Camera2CameraInfo.from(it.cameraInfo) }
+                val range = cameraInfo2?.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+                val exposureRange = cameraInfo2?.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+                if (values[which] != 0 && (range == null || exposureRange == null)) {
                     Toast.makeText(this, "ISO manual tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
                     return@setItems
                 }
@@ -287,7 +286,21 @@ class MainActivity : AppCompatActivity() {
             val builder = CaptureRequestOptions.Builder()
                 .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, proWhiteBalance)
             if (proIso > 0) {
-                builder.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, proIso)
+                val cameraInfo2 = Camera2CameraInfo.from(activeCamera.cameraInfo)
+                val isoRange = cameraInfo2.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+                val exposureRange = cameraInfo2.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+                if (isoRange == null || exposureRange == null) {
+                    runOnUiThread {
+                        Toast.makeText(this, "Kontrol eksposur manual tidak tersedia", Toast.LENGTH_SHORT).show()
+                    }
+                    return@addListener
+                }
+                val iso = proIso.coerceIn(isoRange.lower, isoRange.upper)
+                val exposureNanos = 16_666_667L.coerceIn(exposureRange.lower, exposureRange.upper)
+                builder
+                    .setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
+                    .setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, iso)
+                    .setCaptureRequestOption(CaptureRequest.SENSOR_EXPOSURE_TIME, exposureNanos)
             }
             cameraControl.setCaptureRequestOptions(builder.build()).addListener({
                 runOnUiThread {
