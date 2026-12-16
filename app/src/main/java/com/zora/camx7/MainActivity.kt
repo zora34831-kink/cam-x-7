@@ -3,6 +3,8 @@ package com.zora.camx7
 import android.Manifest
 import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureRequest
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
@@ -12,6 +14,9 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.Camera
+import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
@@ -45,6 +50,8 @@ class MainActivity : AppCompatActivity() {
     private var exposureIndex = 0
     private val photoRatios = listOf("FULL", "4:3", "16:9", "1:1")
     private var photoRatioIndex = 1
+    private var proIso = 0
+    private var proWhiteBalance = CaptureRequest.CONTROL_AWB_MODE_AUTO
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -117,6 +124,8 @@ class MainActivity : AppCompatActivity() {
             binding.gridToggle.alpha = if (showGrid) 1f else 0.62f
             binding.statusText.text = if (showGrid) "Garis bantu komposisi aktif" else "Garis bantu komposisi mati"
         }
+
+        binding.proToggle.setOnClickListener { showProMenu() }
         binding.exposureDown.setOnClickListener { adjustExposure(-1) }
         binding.exposureUp.setOnClickListener { adjustExposure(1) }
 
@@ -187,6 +196,106 @@ class MainActivity : AppCompatActivity() {
                     binding.statusText.text = String.format(Locale.US, "Zoom disesuaikan ke %.1f×", target)
                 }
             }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+
+    private fun showProMenu() {
+        val labels = arrayOf(
+            "ISO: " + if (proIso == 0) "Otomatis" else proIso.toString(),
+            "Keseimbangan putih: " + whiteBalanceLabel(proWhiteBalance),
+            "Atur ulang pengaturan Pro"
+        )
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("KONTROL PRO")
+            .setItems(labels) { _, which ->
+                when (which) {
+                    0 -> showIsoChoices()
+                    1 -> showWhiteBalanceChoices()
+                    2 -> {
+                        proIso = 0
+                        proWhiteBalance = CaptureRequest.CONTROL_AWB_MODE_AUTO
+                        applyProSettings()
+                    }
+                }
+            }
+            .setNegativeButton("TUTUP", null)
+            .show()
+    }
+
+    private fun showIsoChoices() {
+        val values = intArrayOf(0, 100, 200, 400, 800)
+        val labels = arrayOf("Otomatis", "ISO 100", "ISO 200", "ISO 400", "ISO 800")
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("PILIH ISO")
+            .setItems(labels) { _, which ->
+                val activeCamera = camera
+                val range = activeCamera?.let {
+                    Camera2CameraInfo.from(it.cameraInfo)
+                        .getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+                }
+                if (values[which] != 0 && range == null) {
+                    Toast.makeText(this, "ISO manual tidak didukung kamera ini", Toast.LENGTH_SHORT).show()
+                    return@setItems
+                }
+                proIso = if (values[which] == 0) 0 else values[which].coerceIn(range!!.lower, range.upper)
+                applyProSettings()
+            }
+            .setNegativeButton("BATAL", null)
+            .show()
+    }
+
+    private fun showWhiteBalanceChoices() {
+        val modes = intArrayOf(
+            CaptureRequest.CONTROL_AWB_MODE_AUTO,
+            CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT,
+            CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT,
+            CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT,
+            CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT
+        )
+        val labels = arrayOf("Otomatis", "Siang hari", "Berawan", "Lampu pijar", "Lampu neon")
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("KESEIMBANGAN PUTIH")
+            .setItems(labels) { _, which ->
+                val available = camera?.let {
+                    Camera2CameraInfo.from(it.cameraInfo)
+                        .getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES)
+                }
+                if (available == null || modes[which] !in available) {
+                    Toast.makeText(this, "Mode warna ini tidak didukung kamera", Toast.LENGTH_SHORT).show()
+                    return@setItems
+                }
+                proWhiteBalance = modes[which]
+                applyProSettings()
+            }
+            .setNegativeButton("BATAL", null)
+            .show()
+    }
+
+    private fun whiteBalanceLabel(mode: Int): String = when (mode) {
+        CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT -> "Siang hari"
+        CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT -> "Berawan"
+        CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT -> "Lampu pijar"
+        CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT -> "Lampu neon"
+        else -> "Otomatis"
+    }
+
+    private fun applyProSettings() {
+        val activeCamera = camera ?: return
+        val cameraControl = Camera2CameraControl.from(activeCamera.cameraControl)
+        cameraControl.clearCaptureRequestOptions().addListener({
+            val builder = CaptureRequestOptions.Builder()
+                .setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, proWhiteBalance)
+            if (proIso > 0) {
+                builder.setCaptureRequestOption(CaptureRequest.SENSOR_SENSITIVITY, proIso)
+            }
+            cameraControl.setCaptureRequestOptions(builder.build()).addListener({
+                runOnUiThread {
+                    binding.statusText.text = "Pro aktif • ISO " +
+                        if (proIso == 0) "Otomatis" else proIso.toString()
+                    Toast.makeText(this, "Pengaturan Pro diterapkan", Toast.LENGTH_SHORT).show()
+                }
+            }, ContextCompat.getMainExecutor(this))
         }, ContextCompat.getMainExecutor(this))
     }
 
