@@ -94,6 +94,9 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
+        binding.inspectionButton.setOnClickListener {
+            startActivity(android.content.Intent(this, HardwareInspectionActivity::class.java))
+        }
         binding.flashToggle.setOnClickListener {
             flashEnabled = !flashEnabled
             applyFlashState()
