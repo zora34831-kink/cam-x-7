@@ -1,11 +1,15 @@
 <resources>
     <style name="Theme.CamX7" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">#171717</item>
-        <item name="colorPrimaryVariant">#090909</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="android:statusBarColor">#080808</item>
-        <item name="android:navigationBarColor">#080808</item>
+        <item name="colorPrimary">#DCE5F2</item>
+        <item name="colorPrimaryVariant">#78869B</item>
+        <item name="colorOnPrimary">#10141C</item>
+        <item name="colorSecondary">#B8C7DC</item>
+        <item name="android:statusBarColor">#05070B</item>
+        <item name="android:navigationBarColor">#05070B</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#05070B</item>
+        <item name="android:fontFamily">sans</item>
     </style>
 </resources>
